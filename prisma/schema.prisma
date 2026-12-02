@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PricingTier {
+  CRED_BASE
+  TIER_BASE
+  NONE
+}
+
+enum ProxyType {
+  NONE
+  HTTP
+  HTTPS
+  SOCKS5
+  ROTATING_API
+}
+
+model User {
+  id             String       @id @default(uuid())
+  email          String       @unique
+  apiKey         String       @unique
+  tier           String
+  rateLimit      Int          @default(5)
+  credits        Int          @default(0)
+  checkCost      Int          @default(1)
+  dailyCheckLimit Int         @default(100)
+  dailyChecks    Int          @default(0)
+  pricingTier    PricingTier  @default(NONE)
+  subscriptionExpiry DateTime?
+  proxyType      ProxyType    @default(NONE)
+  proxyUrl       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  UsageLog       UsageLog[]
+  Subscription   Subscription[]
+  TelegramUser   TelegramUser[]
+
+  @@map("users")
+}
+
+model APIKey {
+  key       String   @unique
+  userId    String
+  tier      String
+  rateLimit Int
+  expiresAt DateTime?
+  isActive  Boolean  @default(true)
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("apiKeys")
+}
+
+model UsageLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  checkType String
+  status    String
+  creditsUsed Int
+  createdAt DateTime @default(now())
+
+  @@map("usageLogs")
+}
+
+model PricingPlan {
+  id          String   @id @default(uuid())
+  name        String
+  type        String   // "cred" or "tier"
+  checks      Int?     // for cred type: number of checks
+  days        Int?     // for tier type: number of days
+  pricePhp    Int      // price in Philippine Pesos
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@map("pricingPlans")
+}
+
+model Subscription {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  tier        String     // BASIC, PRO, PREMIUM
+  days        Int
+  pricePhp    Int
+  startDate   DateTime   @default(now())
+  expiryDate  DateTime
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  @@map("subscriptions")
+}
+
+model TelegramUser {
+  id        String   @id @default(uuid())
+  telegramId String  @unique
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  apiKey    String?
+  isLinked  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("telegramUsers")
+}
